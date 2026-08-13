@@ -86,7 +86,11 @@ export function ActionButton({
   return (
     <button
       onClick={() => {
-        spaceAudio.blip(700);
+        spaceAudio.interfacePulse(700);
+        spaceAudio.speak(typeof children === "string" ? `Action selected: ${children}` : "Action selected.", {
+          interrupt: false,
+          rate: 0.96,
+        });
         onClick?.();
       }}
       className={`rounded-full px-4 py-2 font-mono text-[11px] tracking-[0.2em] uppercase transition-all ${styles} ${className}`}

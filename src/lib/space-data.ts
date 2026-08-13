@@ -21,7 +21,6 @@ export const STAGES: { id: StageId; label: string; caption: string }[] = [
   { id: "solar", label: "Solar System", caption: "Sun, planets, asteroid belt, Kuiper belt" },
   { id: "earthmoon", label: "Earth & Moon", caption: "ISS, navigation, weather, comms satellites" },
   { id: "earth", label: "Earth", caption: "Atmosphere, cloud layer, the globe" },
-  { id: "location", label: "Your Location", caption: "India, your state, your city, you" },
   { id: "nightsky", label: "Your Night Sky", caption: "Stars, planets, constellations overhead" },
   { id: "missions", label: "India in Space", caption: "Aryabhata to Gaganyaan" },
   { id: "zoom", label: "Universe Zoom", caption: "From you to the observable universe" },

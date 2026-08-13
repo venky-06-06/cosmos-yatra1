@@ -86,12 +86,26 @@ const ORDER: StageId[] = [
   "solar",
   "earthmoon",
   "earth",
-  "location",
   "nightsky",
   "missions",
   "zoom",
   "final",
 ];
+
+const STAGE_NARRATION: Record<StageId, string> = {
+  gate: "Welcome aboard. We are about to leave the Earth behind and begin a cinematic flight through the universe.",
+  launch: "Ignition. The rocket engines flare, the horizon drops away, and the journey into deep space begins.",
+  deepspace: "We are now in deep space, surrounded by a vast field of stars, nebulae, and the silence of the cosmos.",
+  galaxies: "Here, entire galaxies spiral in motion, each one a city of billions of stars in orbit around a central core.",
+  milkyway: "The Milky Way opens around us, a luminous river of stars, dust, and the structure of our own galactic home.",
+  solar: "We have reached the Solar System, where planets circle the Sun in a precise cosmic dance.",
+  earthmoon: "The Earth and Moon move together, a living world and its companion, locked in a gravity-driven orbit.",
+  earth: "Now we descend to Earth, where oceans, weather, atmosphere, and life create a blue world unlike any other.",
+  nightsky: "Above the city lights and beneath the dark sky, the stars reveal the patterns written across the night.",
+  missions: "India's missions tell a powerful story of exploration, precision, engineering, and ambition in space.",
+  zoom: "We are now shrinking the scale of the cosmos, moving from your horizon to the edge of the observable universe.",
+  final: "This journey is complete. The universe is vast, but the human story inside it is even more remarkable.",
+};
 
 const EARTH_LAYERS = [
   { id: "earth", label: "🌍 Earth" },
@@ -131,8 +145,38 @@ function CosmosExperience() {
   const [showQuiz, setShowQuiz] = useState(false);
   const [showSim, setShowSim] = useState(false);
   const [mapView, setMapView] = useState(true);
+  const [shiftActivated, setShiftActivated] = useState(false);
+  const lastStageRef = useRef<StageId | null>(null);
 
   useEffect(() => setQuality(detectQuality()), []);
+
+  useEffect(() => {
+    if (lastStageRef.current === stage) return;
+    lastStageRef.current = stage;
+    const message = STAGE_NARRATION[stage];
+    if (message) {
+      spaceAudio.travelCue(0.8);
+      spaceAudio.speak(message, { interrupt: true, rate: 1, pitch: 1 });
+    }
+  }, [stage]);
+
+  useEffect(() => {
+    if (stage !== "missions") return;
+    const missionVoice = `${mission.name}. ${mission.summary}`;
+    spaceAudio.speak(missionVoice, { interrupt: true, rate: 0.9, pitch: 0.95 });
+  }, [stage, mission]);
+
+  useEffect(() => {
+    if (stage !== "final") return;
+    if (shiftActivated) return;
+    setShiftActivated(true);
+    const finalVoice = "Let's explore about the International Space Station and launch pads around the world with interactive visuals.";
+    spaceAudio.speak(finalVoice, { interrupt: true, rate: 0.96, pitch: 0.98 });
+    const shiftUrl = "https://bharat-beyond-orbit.lovable.app";
+    window.setTimeout(() => {
+      window.open(shiftUrl, "_blank", "noopener,noreferrer");
+    }, 1200);
+  }, [stage, shiftActivated]);
 
 
   const award = useCallback((id: string) => {
@@ -163,6 +207,11 @@ function CosmosExperience() {
   const enter = () => {
     spaceAudio.start();
     spaceAudio.rumble(1);
+    spaceAudio.speak("Welcome aboard. We are about to leave the Earth behind and enter the universe.", {
+      interrupt: true,
+      rate: 0.96,
+      pitch: 0.9,
+    });
     setFading(true);
     window.setTimeout(() => {
       setStage("launch");
@@ -263,19 +312,24 @@ function CosmosExperience() {
               selectedPlanet={planet?.id}
               selectedSky={skyObject?.id}
               onGalaxy={(g) => {
-                spaceAudio.blip(760);
+                spaceAudio.interfacePulse(760);
+                spaceAudio.speak(`${g.name} is a ${g.kind.toLowerCase()} galaxy. ${g.fact.split(".")[0]}.`, { interrupt: false, rate: 0.95 });
                 setGalaxy(g);
               }}
               onPlanet={(p) => {
-                spaceAudio.blip(820);
+                spaceAudio.interfacePulse(820);
+                spaceAudio.speak(`${p.name} is a ${p.type.toLowerCase()} world. ${p.fact.split(".")[0]}.`, { interrupt: false, rate: 0.95 });
                 setPlanet(p);
               }}
               onSky={(o) => {
-                spaceAudio.blip(900);
+                spaceAudio.interfacePulse(900);
+                spaceAudio.speak(`${o.name} is visible in the night sky. ${o.fact.split(".")[0]}.`, { interrupt: false, rate: 0.95 });
                 setSkyObject(o);
               }}
               onIss={() => {
                 spaceAudio.flyby();
+                spaceAudio.trackingPing();
+                spaceAudio.speak("Tracking the International Space Station. It is orbiting Earth at more than 400 kilometres altitude.", { interrupt: true, rate: 0.9 });
                 setIssTracking(true);
                 award("sat");
               }}
@@ -304,7 +358,8 @@ function CosmosExperience() {
           mission={mission}
           progress={missionProgress}
           onSelect={(m) => {
-            spaceAudio.blip(700);
+            spaceAudio.interfacePulse(700);
+            spaceAudio.speak(`${m.name}. ${m.summary.split(".")[0]}.`, { interrupt: false, rate: 0.92 });
             setMission(m);
           }}
           onUnavailable={() => setMapView(false)}
@@ -330,7 +385,7 @@ function CosmosExperience() {
               <StageCaption stage={stage} />
             </div>
             <div className="pointer-events-auto flex items-center gap-2">
-              {(stage === "location" || stage === "missions") && (
+              {stage === "missions" && (
                 <button
                   onClick={() => {
                     spaceAudio.blip(680);
@@ -346,6 +401,7 @@ function CosmosExperience() {
                 onClick={() => {
                   const next = !muted;
                   setMuted(next);
+                  spaceAudio.setVoiceEnabled(!next);
                   spaceAudio.setMuted(next);
                 }}
                 className="glass rounded-full px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase"
@@ -483,7 +539,8 @@ function CosmosExperience() {
                           <button
                             key={c.city}
                             onClick={() => {
-                              spaceAudio.blip(760);
+                              spaceAudio.interfacePulse(760);
+                              spaceAudio.speak(`Location set to ${c.city}.`, { interrupt: false, rate: 0.96 });
                               setPlace(c);
                             }}
                             className="rounded-full border border-border px-2.5 py-1 font-mono text-[10px] tracking-[0.16em] uppercase text-muted-foreground hover:text-foreground"
@@ -535,7 +592,8 @@ function CosmosExperience() {
                     <button
                       key={m.id}
                       onClick={() => {
-                        spaceAudio.blip(700);
+                        spaceAudio.interfacePulse(700);
+                        spaceAudio.speak(`${m.name}. ${m.summary}`, { interrupt: true, rate: 0.9, pitch: 1 });
                         setMission(m);
                       }}
                       className={`rounded-full px-2.5 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors ${
@@ -544,8 +602,7 @@ function CosmosExperience() {
                     >
                       {m.name}
                     </button>
-                  ))}
-                </div>
+                  ))}                </div>
               )}
               {(stage === "nightsky" || stage === "missions" || stage === "earth") && (
                 <>
@@ -575,10 +632,21 @@ function CosmosExperience() {
               setStage("gate");
               setLayer("earth");
               setIssTracking(false);
+              setShiftActivated(false);
             }}
           />
         </div>
       )}
+
+      <a
+        href={stage === "final" || shiftActivated ? "https://bharat-beyond-orbit.lovable.app" : undefined}
+        target={stage === "final" || shiftActivated ? "_blank" : undefined}
+        rel="noreferrer"
+        aria-label="Open Bharat Beyond Orbit website"
+        className={`pointer-events-auto fixed bottom-4 right-4 z-50 rounded-full border border-white/20 bg-[color:var(--card)]/85 px-4 py-2 font-mono text-[10px] tracking-[0.24em] uppercase text-foreground shadow-[0_0_20px_rgba(59,130,246,0.35)] backdrop-blur-md transition-transform duration-200 hover:scale-[1.02] ${stage === "final" || shiftActivated ? "opacity-100" : "pointer-events-none opacity-40"}`}
+      >
+        Shift
+      </a>
     </main>
   );
 }

@@ -9,6 +9,7 @@ let master: GainNode | null = null;
 let ambient: { stop: () => void } | null = null;
 let musicTimer: ReturnType<typeof setInterval> | null = null;
 let enabled = false;
+let voiceEnabled = true;
 
 function ac(): Ctx | null {
   if (typeof window === "undefined") return null;
@@ -124,6 +125,28 @@ export const spaceAudio = {
   get enabled() {
     return enabled;
   },
+  setVoiceEnabled(next: boolean) {
+    voiceEnabled = next;
+    if (!next && typeof window !== "undefined") {
+      window.speechSynthesis?.cancel();
+    }
+  },
+  speak(text: string, options: { interrupt?: boolean; rate?: number; pitch?: number; volume?: number } = {}) {
+    if (!voiceEnabled || !text.trim() || typeof window === "undefined") return;
+    const synth = window.speechSynthesis;
+    if (!synth) return;
+    if (options.interrupt) synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = "en-US";
+    utterance.rate = options.rate ?? 1;
+    utterance.pitch = options.pitch ?? 1;
+    utterance.volume = options.volume ?? 0.8;
+    try {
+      synth.speak(utterance);
+    } catch {
+      /* browsers may reject if speech is not allowed */
+    }
+  },
   start() {
     const c = ac();
     if (!c || !master) return;
@@ -138,6 +161,9 @@ export const spaceAudio = {
     const c = ac();
     if (!c || !master) return;
     enabled = !muted;
+    if (muted && typeof window !== "undefined") {
+      window.speechSynthesis?.cancel();
+    }
     master.gain.cancelScheduledValues(c.currentTime);
     master.gain.setValueAtTime(master.gain.value, c.currentTime);
     master.gain.linearRampToValueAtTime(muted ? 0 : 0.5, c.currentTime + 1.2);
@@ -145,6 +171,69 @@ export const spaceAudio = {
       startAmbient();
       startMusic();
     }
+  },
+  /** long cinematic whoosh for stage transitions */
+  travelCue(strength = 1) {
+    const c = ac();
+    if (!c || !master || !enabled) return;
+    const o = c.createOscillator();
+    o.type = "sawtooth";
+    o.frequency.setValueAtTime(50, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(160, c.currentTime + 1.4);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.18 * strength, c.currentTime + 0.3);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.8);
+    o.connect(g).connect(master);
+    o.start();
+    o.stop(c.currentTime + 2);
+  },
+  /** soft interface blip */
+  blip(freq = 880) {
+    const c = ac();
+    if (!c || !master || !enabled) return;
+    const o = c.createOscillator();
+    o.type = "sine";
+    o.frequency.value = freq;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.12, c.currentTime + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.35);
+    o.connect(g).connect(master);
+    o.start();
+    o.stop(c.currentTime + 0.4);
+  },
+  /** brighter click for menu interactions */
+  interfacePulse(freq = 640) {
+    this.blip(freq);
+    const c = ac();
+    if (!c || !master || !enabled) return;
+    const o = c.createOscillator();
+    o.type = "triangle";
+    o.frequency.value = freq * 1.7;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.06, c.currentTime + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.2);
+    o.connect(g).connect(master);
+    o.start();
+    o.stop(c.currentTime + 0.25);
+  },
+  /** tracking ping for ISS and telemetry */
+  trackingPing() {
+    const c = ac();
+    if (!c || !master || !enabled) return;
+    const o = c.createOscillator();
+    o.type = "square";
+    o.frequency.setValueAtTime(210, c.currentTime);
+    o.frequency.exponentialRampToValueAtTime(1200, c.currentTime + 0.7);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.09, c.currentTime + 0.05);
+    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.75);
+    o.connect(g).connect(master);
+    o.start();
+    o.stop(c.currentTime + 0.78);
   },
   /** low rumble — launches and stage transitions */
   rumble(strength = 1) {
@@ -163,21 +252,6 @@ export const spaceAudio = {
     src.connect(lp).connect(g).connect(master);
     src.start();
     src.stop(c.currentTime + 4.2);
-  },
-  /** soft interface blip */
-  blip(freq = 880) {
-    const c = ac();
-    if (!c || !master || !enabled) return;
-    const o = c.createOscillator();
-    o.type = "sine";
-    o.frequency.value = freq;
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, c.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.12, c.currentTime + 0.02);
-    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.35);
-    o.connect(g).connect(master);
-    o.start();
-    o.stop(c.currentTime + 0.4);
   },
   /** satellite flyby whoosh */
   flyby() {
