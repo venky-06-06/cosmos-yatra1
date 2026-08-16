@@ -34,3 +34,6 @@ dist-ssr
 # Local environment and tools
 .env
 tools/
+
+# Local Netlify folder
+.netlify
